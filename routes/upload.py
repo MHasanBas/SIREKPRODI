@@ -130,7 +130,10 @@ def upload():
         _set_upload_progress(job_id, 5, "Membersihkan folder upload...", 0, DEFAULT_TRAINING_RUNS)
         upload_folder = current_app.config['UPLOAD_FOLDER']
         for filename in os.listdir(upload_folder):
-            os.remove(os.path.join(upload_folder, filename))
+            file_path = os.path.join(upload_folder, filename)
+            # Subfolder (mis. uploads/new-dataset untuk analisis peminat) jangan dihapus.
+            if os.path.isfile(file_path):
+                os.remove(file_path)
 
          # Simpan file Excel
         _set_upload_progress(job_id, 10, "Menyimpan file Excel...", 0, DEFAULT_TRAINING_RUNS)

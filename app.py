@@ -1,6 +1,14 @@
 import os
 import secrets
 from datetime import timedelta
+
+# Muat variabel dari file .env (jika python-dotenv terpasang) sebelum config dibaca.
+try:
+    from dotenv import load_dotenv
+    load_dotenv()
+except ImportError:
+    pass
+
 from flask import Flask
 from flask import request, redirect, url_for, session, jsonify
 
@@ -10,6 +18,7 @@ from routes.upload import upload_bp
 from routes.dashboard import dashboard_bp
 from routes.model import model_bp
 from routes.event import event_bp
+from routes.peminat import peminat_bp
 
 app = Flask(__name__)
 app.secret_key = os.getenv('FLASK_SECRET_KEY') or secrets.token_hex(32)
@@ -29,6 +38,7 @@ app.register_blueprint(upload_bp)
 app.register_blueprint(dashboard_bp)
 app.register_blueprint(model_bp)
 app.register_blueprint(event_bp)
+app.register_blueprint(peminat_bp)
 
 
 @app.before_request
@@ -58,4 +68,7 @@ def enforce_authentication():
     return redirect(url_for('auth.login'))
 
 if __name__ == '__main__':
-    app.run(debug=os.getenv('FLASK_DEBUG', '0') == '1')
+    app.run(
+        port=int(os.getenv('PORT', '5000')),
+        debug=os.getenv('FLASK_DEBUG', '0') == '1',
+    )

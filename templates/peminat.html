@@ -1,0 +1,563 @@
+<!DOCTYPE html>
+<html lang="id">
+
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="description" content="SIREKPRODI — Analisis peminat, pendaftar, mahasiswa diterima, dan mahasiswa aktif per asal sekolah." />
+  <title>Analisis Peminat — SIREKPRODI</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Outfit:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+  <link rel="stylesheet" href="{{ url_for('static', filename='theme.css') }}">
+  <script src="{{ url_for('static', filename='theme.js') }}" defer></script>
+</head>
+
+{% macro num(v) -%}{{ '{:,}'.format(v|int).replace(',', '.') }}{%- endmacro %}
+{% macro pct(v) -%}{% if v is not none %}{{ v }}%{% else %}—{% endif %}{%- endmacro %}
+
+<body>
+
+  <!-- Modal konfirmasi (dipakai theme.js untuk tombol logout) -->
+  <div id="confirm-modal"
+    class="hidden fixed inset-0 z-[200] bg-slate-900/50 backdrop-blur-md blur-overlay flex items-center justify-center px-4">
+    <div class="bg-white rounded-2xl shadow-2xl border border-slate-100 max-w-sm w-full p-5 space-y-4 mb-20">
+      <div class="flex items-start gap-3">
+        <div id="confirm-icon"
+          class="h-10 w-10 rounded-xl bg-red-50 border border-red-100 text-red-500 flex items-center justify-center flex-shrink-0">
+          <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
+              d="M12 9v2m0 4h.01M10.29 3.86L1.82 18a2 2 0 001.71 3h16.94a2 2 0 001.71-3L13.71 3.86a2 2 0 00-3.42 0z" />
+          </svg>
+        </div>
+        <div class="space-y-0.5">
+          <h3 id="confirm-title" class="text-base font-bold text-slate-900">Konfirmasi</h3>
+          <p id="confirm-message" class="text-sm text-slate-500">Apakah Anda yakin?</p>
+        </div>
+      </div>
+      <div class="flex justify-end gap-2">
+        <button id="confirm-cancel" type="button" class="btn-ghost text-sm">Batal</button>
+        <a id="confirm-action" href="#" class="btn-danger text-sm">Lanjutkan</a>
+      </div>
+    </div>
+  </div>
+
+  <div class="app-container">
+    <!-- ── Sidebar ───────────────────────────────────────────── -->
+    <aside class="sidebar">
+      <div class="sidebar-brand">
+        <div class="h-10 w-10 rounded-xl brand-mark flex items-center justify-center flex-shrink-0 overflow-hidden shadow-brand">
+          <img src="{{ url_for('static', filename='logo.png') }}" alt="Logo" class="w-full h-full object-cover">
+        </div>
+        <span class="sidebar-brand-text">SIREKPRODI</span>
+      </div>
+
+      <div class="sidebar-section">
+        <p class="sidebar-label">MENU</p>
+        <nav class="sidebar-nav">
+          {% set current = request.endpoint %}
+          <a href="{{ url_for('dashboard.dashboard') }}" class="sidebar-item">
+            <div class="sidebar-icon">
+              <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
+                  d="M4 6a2 2 0 012-2h2a2 2 0 012 2v2a2 2 0 01-2 2H6a2 2 0 01-2-2V6zM14 6a2 2 0 012-2h2a2 2 0 012 2v2a2 2 0 01-2 2h-2a2 2 0 01-2-2V6zM4 16a2 2 0 012-2h2a2 2 0 012 2v2a2 2 0 01-2 2H6a2 2 0 01-2-2v-2zM14 16a2 2 0 012-2h2a2 2 0 012 2v2a2 2 0 01-2 2h-2a2 2 0 01-2-2v-2z" />
+              </svg>
+            </div>
+            Dashboard
+          </a>
+          <a href="{{ url_for('dashboard.data_cluster') }}" class="sidebar-item">
+            <div class="sidebar-icon">
+              <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
+                  d="M19 11H5m14 0a2 2 0 012 2v6a2 2 0 01-2 2H5a2 2 0 01-2-2v-6a2 2 0 012-2m14 0V9a2 2 0 00-2-2M5 11V9a2 2 0 012-2m0 0V5a2 2 0 012-2h6a2 2 0 012 2v2M7 7h10" />
+              </svg>
+            </div>
+            Data Cluster
+          </a>
+          <a href="{{ url_for('peminat.peminat') }}" class="sidebar-item {% if current == 'peminat.peminat' %}is-active{% endif %}">
+            <div class="sidebar-icon">
+              <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
+                  d="M7 12l3-3 3 3 4-4M8 21l4-4 4 4M3 4h18M4 4h16v12a1 1 0 01-1 1H5a1 1 0 01-1-1V4z" />
+              </svg>
+            </div>
+            Analisis Peminat
+          </a>
+          <a href="{{ url_for('upload.upload') }}" class="sidebar-item">
+            <div class="sidebar-icon">
+              <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
+                  d="M7 16a4 4 0 01-.88-7.903A5 5 0 1115.9 6L16 6a5 5 0 011 9.9M15 13l-3-3m0 0l-3 3m3-3v12" />
+              </svg>
+            </div>
+            Upload
+          </a>
+          <a href="{{ url_for('model.pelatihan_model') }}" class="sidebar-item">
+            <div class="sidebar-icon">
+              <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
+                  d="M9.663 17h4.673M12 3v1m6.364 1.636l-.707.707M21 12h-1M4 12H3m3.343-5.657l-.707-.707m2.828 9.9a5 5 0 117.072 0l-.548.547A3.374 3.374 0 0014 18.469V19a2 2 0 11-4 0v-.531c0-.895-.356-1.754-.988-2.386l-.548-.547z" />
+              </svg>
+            </div>
+            Pelatihan Model
+          </a>
+          <a href="{{ url_for('event.event_list') }}" class="sidebar-item">
+            <div class="sidebar-icon">
+              <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
+                  d="M8 7V3m8 4V3m-9 8h10M5 21h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v12a2 2 0 002 2z" />
+              </svg>
+            </div>
+            Event
+          </a>
+        </nav>
+      </div>
+
+      <div class="sidebar-section mt-auto">
+        <p class="sidebar-label">OTHER</p>
+        <nav class="sidebar-nav">
+          <a href="{{ url_for('auth.logout') }}" class="sidebar-item nav-danger" data-confirm
+            data-confirm-title="Konfirmasi Logout"
+            data-confirm-message="Anda akan keluar dari dashboard. Pastikan pekerjaan sudah tersimpan."
+            data-confirm-accent="red">
+            <div class="sidebar-icon">
+              <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
+                  d="M17 16l4-4m0 0l-4-4m4 4H7m6 4v1a3 3 0 01-3 3H6a3 3 0 01-3-3V7a3 3 0 013-3h4a3 3 0 013 3v1" />
+              </svg>
+            </div>
+            Logout
+          </a>
+        </nav>
+      </div>
+    </aside>
+
+    <!-- ── Main Content ─────────────────────────────────────────── -->
+    <main class="main-content animate-page-in">
+      <div class="main-content-inner">
+        <div class="top-bar">
+          <div>
+            <h1 class="text-2xl font-extrabold text-slate-900">Analisis Peminat</h1>
+            <p class="text-slate-500 font-medium">Peminat, pendaftar, diterima, dan mahasiswa aktif per asal sekolah</p>
+          </div>
+        </div>
+
+        {% with messages = get_flashed_messages(with_categories=true) %}
+        {% if messages %}
+        <div class="space-y-2 mb-4">
+          {% for category, message in messages %}
+          <div class="rounded-xl border px-4 py-3 text-sm font-medium
+            {% if category == 'error' %}bg-red-50 border-red-200 text-red-700
+            {% elif category == 'warning' %}bg-amber-50 border-amber-200 text-amber-800
+            {% else %}bg-emerald-50 border-emerald-200 text-emerald-800{% endif %}">{{ message }}</div>
+          {% endfor %}
+        </div>
+        {% endif %}
+        {% endwith %}
+
+        {% if data_error %}
+        <!-- ── Dataset belum tersedia ─────────────────────────── -->
+        <div class="card p-6 space-y-3">
+          <h2 class="text-lg font-bold text-slate-900">Dataset peminat belum tersedia</h2>
+          <p class="text-sm text-slate-600">{{ data_error }}</p>
+          <ul class="text-sm text-slate-600 list-disc pl-5">
+            {% for f in files %}
+            <li><code>{{ f.path }}</code> — {% if f.ada %}<span class="text-emerald-700 font-semibold">ada</span>{% else %}<span class="text-red-600 font-semibold">tidak ditemukan</span>{% endif %}</li>
+            {% endfor %}
+          </ul>
+          <p class="text-xs text-slate-500">Letakkan ketiga CSV di folder tersebut, atau atur lokasi lain lewat variabel <code>PEMINAT_DATA_DIR</code> di file <code>.env</code>.</p>
+        </div>
+        {% else %}
+
+        <!-- ── Pencarian & filter ──────────────────────────────── -->
+        <div class="card p-4 mb-6 space-y-3">
+          <form method="get" class="flex flex-col md:flex-row gap-2">
+            <div class="relative flex-1">
+              <input type="text" name="sekolah" value="{{ q }}" list="sekolahOptions" autocomplete="off"
+                placeholder="Cari asal sekolah, mis. SMAN 3 MALANG"
+                class="w-full text-sm border border-slate-200 rounded-xl pl-9 pr-4 py-2.5 bg-slate-50 focus:outline-none focus:ring-1 focus:ring-emerald-500 focus:border-emerald-500">
+              <svg class="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z"></path>
+              </svg>
+              <datalist id="sekolahOptions">
+                {% for s in sekolah_options %}
+                <option value="{{ s.sekolah_key }}">{{ s.label }}{% if s.kota_sekolah %} — {{ s.kota_sekolah }}{% endif %}</option>
+                {% endfor %}
+              </datalist>
+            </div>
+            <button type="submit" class="btn-primary text-sm px-5">Analisis Sekolah</button>
+            {% if q %}<a href="{{ url_for('peminat.peminat') }}" class="btn-ghost text-sm px-4 text-center">Reset</a>{% endif %}
+          </form>
+          <p class="text-xs text-slate-500">
+            Ketik nama sekolah (contoh: <span class="font-semibold">sma 3 malang</span>, <span class="font-semibold">smkn 1 singosari</span>).
+            Kosongkan untuk melihat ringkasan semua sekolah.
+          </p>
+        </div>
+
+        {% if kandidat %}
+        <!-- ── Hasil pencarian ganda ───────────────────────────── -->
+        <div class="card p-5 mb-6">
+          <h2 class="text-base font-bold text-slate-900 mb-1">Ditemukan {{ kandidat|length }} sekolah untuk "{{ q }}"</h2>
+          <p class="text-sm text-slate-500 mb-3">Pilih salah satu:</p>
+          <div class="grid grid-cols-1 md:grid-cols-2 gap-2">
+            {% for k in kandidat %}
+            <a href="{{ url_for('peminat.peminat', sekolah=k.sekolah_key) }}"
+              class="flex items-center justify-between gap-3 rounded-xl border border-slate-100 px-4 py-3 hover:bg-emerald-50 hover:border-emerald-200 transition">
+              <span>
+                <span class="block font-semibold text-slate-900 text-sm">{{ k.label }}</span>
+                <span class="block text-xs text-slate-500">{{ k.jenis_sekolah or '-' }} · {{ k.kota_sekolah or 'kota tidak diketahui' }}</span>
+              </span>
+              <span class="text-xs text-slate-500 text-right shrink-0">{{ num(k.pendaftar) }} pendaftar<br>{{ num(k.diterima) }} diterima</span>
+            </a>
+            {% endfor %}
+          </div>
+        </div>
+        {% endif %}
+
+        {% if analisis %}
+        {% set info = analisis.info %}{% set t = analisis.totals %}
+        <!-- ══════════════ ANALISIS SATU SEKOLAH ══════════════ -->
+        <section class="summary-strip has-5-stats mb-6">
+          <div class="summary-main">
+            <p class="summary-kicker">{{ info.jenis_sekolah or 'Sekolah' }} {{ info.status_sekolah or '' }} · {{ info.kota_sekolah or 'Kota tidak diketahui' }}</p>
+            <h2 class="summary-title">{{ info.label }}</h2>
+            <p class="summary-copy">
+              {% if analisis.peringkat_nasional %}
+              Peringkat <b>{{ analisis.peringkat_nasional }}</b> dari {{ num(analisis.jumlah_sekolah) }} sekolah asal pendaftar
+              {% if analisis.peringkat_kota %}· peringkat <b>{{ analisis.peringkat_kota }}</b> dari {{ analisis.jumlah_sekolah_kota }} sekolah di wilayah {{ info.kota_sekolah }}{% endif %}.
+              {% else %}Belum ada pendaftar Mandiri dari sekolah ini.{% endif %}
+            </p>
+          </div>
+          <div class="summary-stat">
+            <p class="summary-label">Peminat</p>
+            <p class="summary-value">{{ num(t.peminat) }}</p>
+            <p class="summary-subvalue">Total pilihan prodi</p>
+          </div>
+          <div class="summary-stat">
+            <p class="summary-label">Pendaftar</p>
+            <p class="summary-value">{{ num(t.pendaftar) }}</p>
+            <p class="summary-subvalue">Orang, jalur Mandiri</p>
+          </div>
+          <div class="summary-stat">
+            <p class="summary-label">Diterima</p>
+            <p class="summary-value">{{ num(t.diterima) }}</p>
+            <p class="summary-subvalue">Semua jalur · {{ num(t.diterima_mandiri) }} Mandiri</p>
+          </div>
+          <div class="summary-stat">
+            <p class="summary-label">Daftar Ulang</p>
+            <p class="summary-value">{{ num(t.daftar_ulang) }}</p>
+            <p class="summary-subvalue">{{ pct(t.daftar_ulang_pct) }} dari diterima</p>
+          </div>
+          <div class="summary-stat">
+            <p class="summary-label">Aktif</p>
+            <p class="summary-value">{{ num(t.aktif) }}</p>
+            <p class="summary-subvalue">Mahasiswa aktif saat ini</p>
+          </div>
+        </section>
+
+        <div class="grid grid-cols-1 lg:grid-cols-3 gap-6 mb-6">
+          <div class="card p-5 lg:col-span-2">
+            <div class="flex items-center justify-between mb-3">
+              <h3 class="text-base font-bold text-slate-900">Tren per Tahun</h3>
+              <a href="{{ url_for('peminat.download_peminat', key=info.sekolah_key) }}"
+                class="text-xs font-bold text-emerald-700 border border-emerald-200 bg-emerald-50 rounded-lg px-3 py-1.5 hover:bg-emerald-100">Download Excel</a>
+            </div>
+            <div class="h-72"><canvas id="chartTren"></canvas></div>
+          </div>
+          <div class="card p-5">
+            <h3 class="text-base font-bold text-slate-900 mb-3">Insight</h3>
+            <ul class="space-y-2 text-sm text-slate-700">
+              {% for s in analisis.insights %}
+              <li class="flex gap-2"><span class="text-emerald-600 font-bold">•</span><span>{{ s }}</span></li>
+              {% else %}
+              <li class="text-slate-500">Data belum cukup untuk insight otomatis.</li>
+              {% endfor %}
+            </ul>
+          </div>
+        </div>
+
+        <div class="card p-5 mb-6">
+          <h3 class="text-base font-bold text-slate-900 mb-1">Rincian per Tahun</h3>
+          <p class="text-xs text-slate-500 mb-3">Tahun = periode pendaftaran / tahun angkatan. Data mahasiswa baru dimulai 2017; kolom Aktif hanya berisi angkatan yang masih kuliah (angkatan lama umumnya sudah lulus).</p>
+          <div class="overflow-x-auto">
+            <table class="min-w-full text-left text-sm">
+              <thead>
+                <tr class="text-[11px] uppercase tracking-wider text-slate-500 border-b border-slate-200">
+                  <th class="py-2.5 px-3 font-bold">Tahun</th>
+                  <th class="py-2.5 px-3 font-bold text-right">Peminat</th>
+                  <th class="py-2.5 px-3 font-bold text-right">Pendaftar</th>
+                  <th class="py-2.5 px-3 font-bold text-right">Pangsa</th>
+                  <th class="py-2.5 px-3 font-bold text-right">Diterima</th>
+                  <th class="py-2.5 px-3 font-bold text-right">Diterima Mandiri</th>
+                  <th class="py-2.5 px-3 font-bold text-right">Konversi Mandiri</th>
+                  <th class="py-2.5 px-3 font-bold text-right">Daftar Ulang</th>
+                  <th class="py-2.5 px-3 font-bold text-right">Aktif</th>
+                </tr>
+              </thead>
+              <tbody class="divide-y divide-slate-100">
+                {% for r in analisis.per_tahun %}
+                <tr class="hover:bg-slate-50/70">
+                  <td class="py-2 px-3 font-semibold text-slate-800">{{ r.tahun }}</td>
+                  <td class="py-2 px-3 text-right">{{ num(r.peminat) }}</td>
+                  <td class="py-2 px-3 text-right font-semibold">{{ num(r.pendaftar) }}</td>
+                  <td class="py-2 px-3 text-right text-slate-500">{{ pct(r.pangsa_pendaftar_pct) }}</td>
+                  <td class="py-2 px-3 text-right font-semibold">{{ num(r.diterima) }}</td>
+                  <td class="py-2 px-3 text-right">{{ num(r.diterima_mandiri) }}</td>
+                  <td class="py-2 px-3 text-right text-slate-500">{{ pct(r.konversi_mandiri_pct) }}</td>
+                  <td class="py-2 px-3 text-right">{{ num(r.daftar_ulang) }}</td>
+                  <td class="py-2 px-3 text-right font-semibold text-emerald-700">{{ num(r.aktif) }}</td>
+                </tr>
+                {% endfor %}
+                <tr class="bg-slate-50 font-bold">
+                  <td class="py-2 px-3">Total</td>
+                  <td class="py-2 px-3 text-right">{{ num(t.peminat) }}</td>
+                  <td class="py-2 px-3 text-right">{{ num(t.pendaftar) }}</td>
+                  <td class="py-2 px-3 text-right">—</td>
+                  <td class="py-2 px-3 text-right">{{ num(t.diterima) }}</td>
+                  <td class="py-2 px-3 text-right">{{ num(t.diterima_mandiri) }}</td>
+                  <td class="py-2 px-3 text-right">{{ pct(t.konversi_mandiri_pct) }}</td>
+                  <td class="py-2 px-3 text-right">{{ num(t.daftar_ulang) }}</td>
+                  <td class="py-2 px-3 text-right text-emerald-700">{{ num(t.aktif) }}</td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+        </div>
+
+        <div class="grid grid-cols-1 lg:grid-cols-3 gap-6 mb-6">
+          <div class="card p-5 lg:col-span-2">
+            <h3 class="text-base font-bold text-slate-900 mb-1">Rincian per Program Studi</h3>
+            <p class="text-xs text-slate-500 mb-3">Peminat = semua pilihan (pilihan 1 sampai terakhir). Pilihan 1 = prodi yang paling diinginkan.</p>
+            <div class="overflow-x-auto max-h-[520px] overflow-y-auto">
+              <table class="min-w-full text-left text-sm table-sticky">
+                <thead>
+                  <tr class="text-[11px] uppercase tracking-wider text-slate-500 border-b border-slate-200 bg-white">
+                    <th class="py-2.5 px-3 font-bold">Prodi</th>
+                    <th class="py-2.5 px-3 font-bold text-right">Peminat</th>
+                    <th class="py-2.5 px-3 font-bold text-right">Pilihan 1</th>
+                    <th class="py-2.5 px-3 font-bold text-right">Diterima</th>
+                    <th class="py-2.5 px-3 font-bold text-right">Daftar Ulang</th>
+                    <th class="py-2.5 px-3 font-bold text-right">Aktif</th>
+                  </tr>
+                </thead>
+                <tbody class="divide-y divide-slate-100">
+                  {% set max_peminat = (analisis.per_prodi|map(attribute='peminat')|max) if analisis.per_prodi else 1 %}
+                  {% for r in analisis.per_prodi %}
+                  <tr class="hover:bg-slate-50/70">
+                    <td class="py-2 px-3">
+                      <span class="font-semibold text-slate-800">{{ r.prodi }}</span>
+                      <div class="h-1.5 mt-1 rounded-full bg-slate-100 overflow-hidden">
+                        <div class="h-full bg-emerald-400" style="width: {{ (r.peminat / (max_peminat or 1) * 100)|round(1) }}%"></div>
+                      </div>
+                    </td>
+                    <td class="py-2 px-3 text-right font-semibold">{{ num(r.peminat) }}</td>
+                    <td class="py-2 px-3 text-right">{{ num(r.pilihan_1) }}</td>
+                    <td class="py-2 px-3 text-right">{{ num(r.diterima) }}</td>
+                    <td class="py-2 px-3 text-right">{{ num(r.daftar_ulang) }}</td>
+                    <td class="py-2 px-3 text-right text-emerald-700 font-semibold">{{ num(r.aktif) }}</td>
+                  </tr>
+                  {% endfor %}
+                </tbody>
+              </table>
+            </div>
+          </div>
+          <div class="space-y-6">
+            <div class="card p-5">
+              <h3 class="text-base font-bold text-slate-900 mb-3">Jalur Masuk (Diterima)</h3>
+              <div class="h-56"><canvas id="chartJalur"></canvas></div>
+            </div>
+            <div class="card p-5 text-sm space-y-2">
+              <h3 class="text-base font-bold text-slate-900">Komposisi</h3>
+              <p class="text-xs font-bold text-slate-400 uppercase tracking-wider">Jalur pendaftaran Mandiri</p>
+              {% for k, v in analisis.subjalur_pendaftar.items() %}
+              <div class="flex justify-between"><span class="text-slate-600">{{ k }}</span><span class="font-semibold">{{ num(v) }}</span></div>
+              {% else %}<p class="text-slate-500">—</p>{% endfor %}
+              <p class="text-xs font-bold text-slate-400 uppercase tracking-wider pt-2">Jenis kelamin (diterima)</p>
+              {% for k, v in analisis.gender_diterima.items() %}
+              <div class="flex justify-between"><span class="text-slate-600">{{ k }}</span><span class="font-semibold">{{ num(v) }}</span></div>
+              {% else %}<p class="text-slate-500">—</p>{% endfor %}
+            </div>
+          </div>
+        </div>
+
+        {% elif ringkasan %}
+        {% set t = ringkasan.totals %}
+        <!-- ══════════════ RINGKASAN SEMUA SEKOLAH ══════════════ -->
+        <div class="card p-4 mb-6">
+          <form method="get" class="flex flex-wrap items-center gap-3">
+            <label class="text-[11px] font-bold text-slate-400 uppercase tracking-wider">Tahun</label>
+            <select name="tahun" onchange="this.form.submit()" class="pill text-xs pr-8">
+              <option value="">Semua tahun</option>
+              {% for y in options.tahun %}<option value="{{ y }}" {% if selected_tahun == y %}selected{% endif %}>{{ y }}</option>{% endfor %}
+            </select>
+            <label class="text-[11px] font-bold text-slate-400 uppercase tracking-wider">Jenis</label>
+            <select name="jenis" onchange="this.form.submit()" class="pill text-xs pr-8">
+              <option value="">SMA/SMK/MA & lainnya</option>
+              {% for j in options.jenis %}<option value="{{ j }}" {% if selected_jenis == j %}selected{% endif %}>{{ j }}</option>{% endfor %}
+            </select>
+            <label class="text-[11px] font-bold text-slate-400 uppercase tracking-wider">Kota/Kab</label>
+            <select name="kota" onchange="this.form.submit()" class="pill text-xs pr-8 max-w-[220px]">
+              <option value="">Semua wilayah</option>
+              {% for k in options.kota %}<option value="{{ k }}" {% if selected_kota == k %}selected{% endif %}>{{ k }}</option>{% endfor %}
+            </select>
+          </form>
+        </div>
+
+        <section class="summary-strip has-5-stats mb-6">
+          <div class="summary-main">
+            <p class="summary-kicker">Ringkasan {% if selected_tahun %}{{ selected_tahun }}{% else %}2016–2026{% endif %}</p>
+            <h2 class="summary-title">{% if selected_jenis %}Sekolah {{ selected_jenis }}{% else %}Semua jenis sekolah{% endif %}{% if selected_kota %} · {{ selected_kota }}{% endif %}</h2>
+            <p class="summary-copy">{{ num(ringkasan.jumlah_sekolah) }} sekolah asal tercatat pada filter ini.</p>
+          </div>
+          <div class="summary-stat"><p class="summary-label">Peminat</p><p class="summary-value">{{ num(t.peminat) }}</p><p class="summary-subvalue">Total pilihan prodi</p></div>
+          <div class="summary-stat"><p class="summary-label">Pendaftar</p><p class="summary-value">{{ num(t.pendaftar) }}</p><p class="summary-subvalue">Orang, jalur Mandiri</p></div>
+          <div class="summary-stat"><p class="summary-label">Diterima</p><p class="summary-value">{{ num(t.diterima) }}</p><p class="summary-subvalue">Semua jalur</p></div>
+          <div class="summary-stat"><p class="summary-label">Daftar Ulang</p><p class="summary-value">{{ num(t.daftar_ulang) }}</p><p class="summary-subvalue">Dari diterima</p></div>
+          <div class="summary-stat"><p class="summary-label">Aktif</p><p class="summary-value">{{ num(t.aktif) }}</p><p class="summary-subvalue">Mahasiswa aktif</p></div>
+        </section>
+
+        <div class="grid grid-cols-1 lg:grid-cols-3 gap-6 mb-6">
+          <div class="card p-5 lg:col-span-2">
+            <h3 class="text-base font-bold text-slate-900 mb-3">Tren Pendaftar per Jenis Sekolah</h3>
+            <div class="h-72"><canvas id="chartJenis"></canvas></div>
+          </div>
+          <div class="card p-5">
+            <h3 class="text-base font-bold text-slate-900 mb-3">Per Jenis Sekolah</h3>
+            <table class="min-w-full text-left text-sm">
+              <thead>
+                <tr class="text-[11px] uppercase tracking-wider text-slate-500 border-b border-slate-200">
+                  <th class="py-2 px-2 font-bold">Jenis</th>
+                  <th class="py-2 px-2 font-bold text-right">Pendaftar</th>
+                  <th class="py-2 px-2 font-bold text-right">Diterima</th>
+                  <th class="py-2 px-2 font-bold text-right">Aktif</th>
+                </tr>
+              </thead>
+              <tbody class="divide-y divide-slate-100">
+                {% for r in ringkasan.per_jenis %}
+                <tr>
+                  <td class="py-2 px-2 font-semibold">{{ r.jenis }}</td>
+                  <td class="py-2 px-2 text-right">{{ num(r.pendaftar) }}</td>
+                  <td class="py-2 px-2 text-right">{{ num(r.diterima) }}</td>
+                  <td class="py-2 px-2 text-right">{{ num(r.aktif) }}</td>
+                </tr>
+                {% endfor %}
+              </tbody>
+            </table>
+            <p class="text-[11px] text-slate-500 mt-3">LAINNYA = pesantren, paket C/PKBM, perguruan tinggi, atau tidak dikenali.</p>
+          </div>
+        </div>
+
+        <div class="card p-5 mb-6">
+          <h3 class="text-base font-bold text-slate-900 mb-1">Sekolah Asal Teratas</h3>
+          <p class="text-xs text-slate-500 mb-3">Diurutkan dari jumlah pendaftar. Klik nama sekolah untuk analisis lengkap.</p>
+          <div class="overflow-x-auto">
+            <table class="min-w-full text-left text-sm">
+              <thead>
+                <tr class="text-[11px] uppercase tracking-wider text-slate-500 border-b border-slate-200">
+                  <th class="py-2.5 px-3 font-bold">#</th>
+                  <th class="py-2.5 px-3 font-bold">Sekolah</th>
+                  <th class="py-2.5 px-3 font-bold">Jenis</th>
+                  <th class="py-2.5 px-3 font-bold">Kota/Kab</th>
+                  <th class="py-2.5 px-3 font-bold text-right">Peminat</th>
+                  <th class="py-2.5 px-3 font-bold text-right">Pendaftar</th>
+                  <th class="py-2.5 px-3 font-bold text-right">Diterima</th>
+                  <th class="py-2.5 px-3 font-bold text-right">Daftar Ulang</th>
+                  <th class="py-2.5 px-3 font-bold text-right">Aktif</th>
+                </tr>
+              </thead>
+              <tbody class="divide-y divide-slate-100">
+                {% for r in ringkasan.top_sekolah %}
+                <tr class="hover:bg-slate-50/70">
+                  <td class="py-2 px-3 text-slate-400">{{ loop.index }}</td>
+                  <td class="py-2 px-3"><a class="font-semibold text-emerald-700 hover:underline" href="{{ url_for('peminat.peminat', sekolah=r.sekolah_key) }}">{{ r.label or r.sekolah_key }}</a></td>
+                  <td class="py-2 px-3 text-slate-600">{{ r.jenis_sekolah or '-' }}</td>
+                  <td class="py-2 px-3 text-slate-600">{{ r.kota_sekolah or '-' }}</td>
+                  <td class="py-2 px-3 text-right">{{ num(r.peminat) }}</td>
+                  <td class="py-2 px-3 text-right font-semibold">{{ num(r.pendaftar) }}</td>
+                  <td class="py-2 px-3 text-right">{{ num(r.diterima) }}</td>
+                  <td class="py-2 px-3 text-right">{{ num(r.daftar_ulang) }}</td>
+                  <td class="py-2 px-3 text-right text-emerald-700 font-semibold">{{ num(r.aktif) }}</td>
+                </tr>
+                {% else %}
+                <tr><td colspan="9" class="py-6 text-center text-slate-500">Tidak ada data untuk filter ini.</td></tr>
+                {% endfor %}
+              </tbody>
+            </table>
+          </div>
+        </div>
+        {% endif %}
+
+        <!-- ── Definisi ──────────────────────────────────────────── -->
+        <div class="quality-note mb-6 text-xs leading-relaxed">
+          <p class="font-bold mb-1">Cara membaca angka</p>
+          <p><b>Peminat</b> = jumlah pilihan ke prodi Polinema (satu pendaftar bisa memilih beberapa prodi).
+            <b>Pendaftar</b> = jumlah orang unik jalur Mandiri yang memilih minimal satu prodi Polinema; data pendaftar SNBP/SNBT tidak tersedia.
+            <b>Diterima</b> = diterima lewat semua jalur lulusan SMA/SMK/MA (SNBP, SNBT, Mandiri, dll).
+            <b>Aktif</b> = mahasiswa berstatus aktif pada snapshot data mahasiswa.
+            <b>Konversi Mandiri</b> = diterima jalur Mandiri ÷ pendaftar Mandiri.
+            Wilayah mengikuti kolom <code>kota_sekolah</code> (kota dan kabupaten dengan nama sama digabung, mis. MALANG).</p>
+        </div>
+        {% endif %}
+      </div>
+    </main>
+  </div>
+
+  {% if analisis %}
+  <script>
+    (function () {
+      const perTahun = {{ analisis.per_tahun | tojson }};
+      const labels = perTahun.map(r => r.tahun);
+      new Chart(document.getElementById('chartTren'), {
+        data: {
+          labels,
+          datasets: [
+            { type: 'line', label: 'Peminat (pilihan)', data: perTahun.map(r => r.peminat), borderColor: '#94a3b8', backgroundColor: '#94a3b8', borderDash: [4, 4], tension: 0.3, yAxisID: 'y' },
+            { type: 'bar', label: 'Pendaftar', data: perTahun.map(r => r.pendaftar), backgroundColor: '#60a5fa', borderRadius: 4 },
+            { type: 'bar', label: 'Diterima', data: perTahun.map(r => r.diterima), backgroundColor: '#10b981', borderRadius: 4 },
+            { type: 'bar', label: 'Aktif', data: perTahun.map(r => r.aktif), backgroundColor: '#f59e0b', borderRadius: 4 },
+          ]
+        },
+        options: {
+          responsive: true, maintainAspectRatio: false,
+          interaction: { mode: 'index', intersect: false },
+          plugins: { legend: { position: 'bottom', labels: { boxWidth: 12, font: { family: 'Outfit' } } } },
+          scales: { y: { beginAtZero: true, ticks: { precision: 0 } } }
+        }
+      });
+      const jalur = {{ analisis.jalur_diterima | tojson }};
+      new Chart(document.getElementById('chartJalur'), {
+        type: 'doughnut',
+        data: {
+          labels: Object.keys(jalur),
+          datasets: [{ data: Object.values(jalur), backgroundColor: ['#10b981', '#60a5fa', '#f59e0b', '#a78bfa', '#f472b6', '#94a3b8', '#34d399', '#fbbf24'] }]
+        },
+        options: { responsive: true, maintainAspectRatio: false, plugins: { legend: { position: 'bottom', labels: { boxWidth: 10, font: { family: 'Outfit', size: 11 } } } } }
+      });
+    })();
+  </script>
+  {% elif ringkasan %}
+  <script>
+    (function () {
+      const tren = {{ ringkasan.tren | tojson }};
+      const colors = { SMA: '#60a5fa', SMK: '#10b981', MA: '#f59e0b', LAINNYA: '#94a3b8' };
+      new Chart(document.getElementById('chartJenis'), {
+        type: 'bar',
+        data: {
+          labels: tren.tahun,
+          datasets: Object.keys(tren.series).map(j => ({ label: j, data: tren.series[j], backgroundColor: colors[j] || '#cbd5e1', borderRadius: 3 }))
+        },
+        options: {
+          responsive: true, maintainAspectRatio: false,
+          interaction: { mode: 'index', intersect: false },
+          plugins: { legend: { position: 'bottom', labels: { boxWidth: 12, font: { family: 'Outfit' } } } },
+          scales: { x: { stacked: true }, y: { stacked: true, beginAtZero: true, ticks: { precision: 0 } } }
+        }
+      });
+    })();
+  </script>
+  {% endif %}
+</body>
+
+</html>

@@ -1,0 +1,16 @@
+# Environment & secrets
+.venv/
+venv/
+.env
+
+# Dataset mentah berisi data pribadi mahasiswa/pendaftar
+uploads/new-dataset/
+
+# Python cache
+__pycache__/
+*.pyc
+
+# OS / editor
+.DS_Store
+Thumbs.db
+.vscode/
